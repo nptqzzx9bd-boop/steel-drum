@@ -130,7 +130,9 @@ const SECS = 9, tone = t => {
   const fade = sr * .5 | 0; for (const c of chans) for (let i = 0; i < fade; i++) c[n - 1 - i] *= i / fade;
   return buf; };
 const start = () => {
-  if (ac) { if (ac.state !== 'running') ac.resume(); return; }
+  if (ac && stale) { stop(); show(); ac.close().catch(() => {}); ac = null; last.length = 0; }
+  stale = false;
+  if (ac) { if (ac.state !== 'running') ac.resume().catch(() => {}); return; }
   try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch {}
   ac = new (window.AudioContext || window.webkitAudioContext)({ latencyHint:'interactive' });
   const comp = ac.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 4; comp.attack.value = .004; comp.release.value = .3; comp.connect(ac.destination);
@@ -150,7 +152,7 @@ const sound = (i, v, when = 0) => {
   src.start(at); last[i] = { src, g }; };
 
 /* ---------- playing ---------- */
-let guide = -1, step = 0, auto = 0, rec = false, recAt = 0, take = null, playing = false, loopAt = 0, seen = 0;
+let stale = false, guide = -1, step = 0, auto = 0, rec = false, recAt = 0, take = null, playing = false, loopAt = 0, seen = 0;
 const light = () => G.forEach((g, i) => g.classList.toggle('next', guide >= 0 && !auto && GUIDES[guide].seq[step] === i));
 const hit = (i, v = .7) => { start(); sound(i, v); flash(i, v);
   if (guide >= 0 && !auto && GUIDES[guide].seq[step] === i) { step = (step + 1) % 4; light(); }
@@ -159,9 +161,14 @@ const under = e => { const g = document.elementFromPoint(e.clientX, e.clientY)?.
 // Nearer the middle of a tongue is louder.
 const force = (e, i) => { const r = svg.getBoundingClientRect(), k = 1000 / r.width, [x, y] = T[i].at, d = Math.hypot((e.clientX - r.left) * k - x, (e.clientY - r.top) * k - y); return Math.max(.4, .95 - d / 160); };
 const down = new Map();
+// A phone can leave the sound engine frozen after a trip to another app. Then the next touch builds a new one.
+const alive = () => { const a = ac, t = a.currentTime; setTimeout(() => { if (a === ac && !document.hidden && a.currentTime === t) { stale = true; $('say').textContent = 'The sound was paused. Tap the drum again.'; } }, 600); };
+const away = () => { if (!ac || !matchMedia('(pointer: coarse)').matches) return; stale = true; clearTimeout(auto); auto = 0; stop(); show(); guideUI(); };
+document.addEventListener('visibilitychange', () => { if (document.hidden) away(); });
+addEventListener('pagehide', away);
 svg.addEventListener('pointerdown', e => { if (e.button) return; const i = under(e); down.set(e.pointerId, i); if (svg.hasPointerCapture?.(e.pointerId)) svg.releasePointerCapture(e.pointerId); if (i >= 0) hit(i, force(e, i)); });
 addEventListener('pointermove', e => { if (!down.has(e.pointerId)) return; const i = under(e); if (i !== down.get(e.pointerId)) { down.set(e.pointerId, i); if (i >= 0) hit(i, .55); } });
-for (const x of ['pointerup','pointercancel']) addEventListener(x, e => { down.delete(e.pointerId); if (ac && ac.state !== 'running') ac.resume(); });
+for (const x of ['pointerup','pointercancel']) addEventListener(x, e => { down.delete(e.pointerId); if (!ac) return; if (ac.state !== 'running') ac.resume().catch(() => {}); alive(); });
 addEventListener('keydown', e => { if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
   const g = e.target.closest?.('g[role]'); if (g && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); return hit(+g.dataset.i); }
   const i = T.findIndex(t => t.k === e.key.toLowerCase()); if (i >= 0) hit(i, .75); });
@@ -209,8 +216,8 @@ const say = t => { document.getElementById('ready').textContent = t; };
 if (!('serviceWorker' in navigator)) say('Not saved. Open this page in Safari, not in a private tab.');
 else {
   const slow = setTimeout(() => say('Still saving. Check your connection, then reopen this page.'), 20000);
-  navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then(() => { clearTimeout(slow); say('Saved on this device. Works offline.'); })
-    .catch(() => { clearTimeout(slow); if (!navigator.serviceWorker.controller) say('Not saved yet. Check your connection, then reopen this page.'); else say('Saved on this device. Works offline.'); });
+  navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then(() => { clearTimeout(slow); say('Saved. Works offline. Version 3.'); })
+    .catch(() => { clearTimeout(slow); if (!navigator.serviceWorker.controller) say('Not saved yet. Check your connection, then reopen this page.'); else say('Saved. Works offline. Version 3.'); });
 }
 }
 </script></body></html>
