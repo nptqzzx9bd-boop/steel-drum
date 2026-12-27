@@ -39,7 +39,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system
 main{max-width:1180px;margin:auto;padding:calc(20px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) calc(28px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));display:grid;gap:20px;justify-items:center}
 h1{font:500 clamp(30px,5vw,44px)/1.05 Fraunces,Georgia,serif;margin:0 0 8px}
 p{margin:0;color:var(--soft);max-width:44ch}
-#stage{width:min(100%,640px,calc(100dvh - 108px));min-width:min(100%,328px);display:grid;gap:14px}.foot{display:grid;grid-template-columns:1fr 1fr;gap:10px}.foot .b{width:100%;min-height:52px;border-radius:26px;font-size:16px;border-color:var(--ink);padding:0 8px}#tune{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--ink);border-radius:26px}#tune .b{border:0;min-height:50px}
+#stage{width:min(100%,640px,calc(100dvh - 146px));min-width:min(100%,328px);display:grid;gap:14px}#ready{text-align:center;font-weight:600;font-size:15px}.foot{display:grid;grid-template-columns:1fr 1fr;gap:10px}.foot .b{width:100%;min-height:52px;border-radius:26px;font-size:16px;border-color:var(--ink);padding:0 8px}#tune{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--ink);border-radius:26px}#tune .b{border:0;min-height:50px}
 #drum{display:block;width:100%;aspect-ratio:1;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;cursor:pointer}
 #drum g[role]{outline:none}
 #drum g[role]:focus-visible .slit{stroke:var(--mint)}
@@ -66,11 +66,10 @@ small{font-size:14px;color:var(--soft)}
 </style></head><body>
 <main>
 <header><h1>Five-chord steel drum</h1><p>The five center tongues each ring a whole chord. The nine around them all fit on top, so there are no wrong notes.</p></header>
-<div id="stage"><svg id="drum" viewBox="0 0 1000 1000" role="group" aria-label="Steel tongue drum with 14 tongues"></svg><div class="foot"><div id="tune" role="group" aria-label="Tuning"><button class="b" data-v="432">432 Hz</button><button class="b" data-v="440">440 Hz</button></div><button class="b" id="auto" aria-pressed="false">Play demo</button></div></div>
+<div id="stage"><svg id="drum" viewBox="0 0 1000 1000" role="group" aria-label="Steel tongue drum with 14 tongues"></svg><div class="foot"><div id="tune" role="group" aria-label="Tuning"><button class="b" data-v="432">432 Hz</button><button class="b" data-v="440">440 Hz</button></div><button class="b" id="auto" aria-pressed="false">Play demo</button></div><small id="ready" role="status">Saving for offline use. Stay online a moment.</small></div>
 <aside>
 <section><h2>Chord guide</h2><div class="row" id="guides"></div><small id="say" aria-live="polite">Pick a progression and the next chord lights up. Or press Play demo and listen.</small></section>
 <section><h2>Loop</h2><div class="row"><button class="b" id="rec" aria-pressed="false">Record</button><button class="b" id="play" aria-pressed="false">Play</button><button class="b" id="undo">Undo layer</button><button class="b" id="clear">Clear</button></div><div class="bar"><i id="pos"></i></div><small id="info"></small></section>
-<small id="ready" role="status"></small>
 <section><h2>Sound</h2>
 <label for="ring">Ring length<input type="range" id="ring" min="0" max="100"></label>
 <label for="room">Room<input type="range" id="room" min="0" max="100"></label>
@@ -205,5 +204,13 @@ $('room').value = st.room; $('room').oninput = e => { st.room = +e.target.value;
 labels(); guideUI(); show();
 }
 </script><script>
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then(() => { document.getElementById('ready').textContent = 'Saved on this device. Works offline.'; }).catch(() => {});
+{
+const say = t => { document.getElementById('ready').textContent = t; };
+if (!('serviceWorker' in navigator)) say('Not saved. Open this page in Safari, not in a private tab.');
+else {
+  const slow = setTimeout(() => say('Still saving. Check your connection, then reopen this page.'), 20000);
+  navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then(() => { clearTimeout(slow); say('Saved on this device. Works offline.'); })
+    .catch(() => { clearTimeout(slow); if (!navigator.serviceWorker.controller) say('Not saved yet. Check your connection, then reopen this page.'); else say('Saved on this device. Works offline.'); });
+}
+}
 </script></body></html>
